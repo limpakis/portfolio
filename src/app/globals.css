@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+/* One light look everywhere: the site has no dark theme, so OS dark mode must not tint
+   the page (it showed as dark gutters beside /work's white column). */
+:root {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  /* the site has always rendered in Arial: no web fonts are loaded */
+  --font-sans: Arial, Helvetica, sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}

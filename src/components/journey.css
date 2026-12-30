@@ -1,0 +1,41 @@
+/* Hero walk cycle + journey stage. Transform and opacity only. */
+.hero .h-leg { transform-box: view-box; transform-origin: 21px 46px; }
+.hero .h-arm { transform-box: view-box; transform-origin: 21px 23px; }
+
+@keyframes h-swing {
+  0%, 100% { transform: rotate(-26deg); }
+  50% { transform: rotate(26deg); }
+}
+@keyframes h-arm-swing {
+  0%, 100% { transform: rotate(22deg); }
+  50% { transform: rotate(-22deg); }
+}
+@keyframes h-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.6px); }
+}
+@keyframes h-sway {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(2px) rotate(-1.2deg); }
+}
+
+.hero-walking .h-leg-near { animation: h-swing 0.64s ease-in-out infinite; }
+.hero-walking .h-leg-far { animation: h-swing 0.64s ease-in-out -0.32s infinite; }
+.hero-walking .h-arm-near { animation: h-arm-swing 0.64s ease-in-out infinite; }
+.hero-walking .h-arm-far { animation: h-arm-swing 0.64s ease-in-out -0.32s infinite; }
+.hero-walking .h-body { animation: h-bob 0.32s ease-in-out infinite; }
+.hero-ferry .h-body { transform-box: view-box; transform-origin: 22px 80px; animation: h-sway 4.5s ease-in-out infinite; }
+
+.journey-layer { position: absolute; left: 0; pointer-events: none; will-change: transform; }
+/* Phones: no standing will-change on the ~7000px-wide layers. Each would keep its own huge
+   compositor texture alive for the whole visit; the per-frame translate3d still composites
+   them while they move, and layers faded out are visibility: hidden. */
+@media (max-width: 639px) {
+  .journey-layer { will-change: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-walking .h-leg, .hero-walking .h-arm, .hero-walking .h-body, .hero-ferry .h-body {
+    animation: none !important;
+  }
+}

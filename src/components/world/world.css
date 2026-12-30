@@ -1,0 +1,82 @@
+/* World art animations: transform and opacity only. */
+@keyframes w-drift { from { transform: translateX(0); } to { transform: translateX(var(--w-d, -120px)); } }
+@keyframes w-shimmer { 0%, 100% { opacity: var(--w-o1, 0.3); } 50% { opacity: var(--w-o2, 0.9); } }
+@keyframes w-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(var(--w-b, 2px)); } }
+@keyframes w-spin { to { transform: rotate(360deg); } }
+@keyframes w-flap { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(-0.45); } }
+@keyframes w-glide {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(var(--w-gx, -30px), var(--w-gy, -8px)); }
+}
+@keyframes w-leap {
+  0% { transform: translate(-170px, 130px) rotate(-45deg); }
+  12% { transform: translate(-95px, 24px) rotate(-28deg); }
+  24% { transform: translate(0, 0) rotate(0deg); }
+  36% { transform: translate(95px, 24px) rotate(28deg); }
+  48% { transform: translate(170px, 130px) rotate(46deg); }
+  100% { transform: translate(170px, 130px) rotate(46deg); }
+}
+@keyframes w-splash-in {
+  0%, 2% { transform: scale(0.2); opacity: 0; }
+  6% { opacity: 0.9; }
+  20% { transform: scale(1.4); opacity: 0; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+@keyframes w-splash-out {
+  0%, 40% { transform: scale(0.2); opacity: 0; }
+  46% { opacity: 0.9; }
+  62% { transform: scale(1.5); opacity: 0; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+@keyframes w-prop { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.12); } }
+@keyframes w-wave { 0%, 100% { transform: skewY(0deg) scaleY(1); } 50% { transform: skewY(-1.2deg) scaleY(0.97); } }
+@keyframes w-descend {
+  from { transform: translate(0, 0); }
+  to { transform: translate(var(--w-dx, -60px), var(--w-dy, 320px)); }
+}
+@keyframes w-open { from { transform: scale(0.15, 0.05); opacity: 0.4; } to { transform: scale(1, 1); opacity: 1; } }
+@keyframes w-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes w-rally {
+  0% { transform: translate(-170px, -30px); }
+  22% { transform: translate(-60px, -92px); }
+  44% { transform: translate(70px, 0); }
+  50% { transform: translate(110px, -26px); }
+  56% { transform: translate(150px, -40px); }
+  78% { transform: translate(30px, -95px); }
+  94% { transform: translate(-120px, 0); }
+  100% { transform: translate(-170px, -30px); }
+}
+@keyframes w-pop { from { transform: scale(0.4); opacity: 0.9; } to { transform: scale(2.2); opacity: 0; } }
+
+.w-drift { animation: w-drift var(--w-t, 8s) linear infinite; }
+.w-shimmer { animation: w-shimmer var(--w-t, 3s) ease-in-out infinite; }
+.w-bob { animation: w-bob var(--w-t, 4s) ease-in-out infinite; }
+.w-spin { transform-box: fill-box; transform-origin: center; animation: w-spin var(--w-t, 16s) linear infinite; }
+.w-flap { transform-box: fill-box; transform-origin: 50% 100%; animation: w-flap var(--w-t, 0.9s) ease-in-out infinite; }
+.w-flap-down { transform-box: fill-box; transform-origin: 50% 0%; animation: w-flap var(--w-t, 0.9s) ease-in-out infinite; }
+.w-glide { animation: w-glide var(--w-t, 9s) ease-in-out infinite; }
+.w-leap { animation: w-leap var(--w-t, 7s) cubic-bezier(0.35, 0, 0.65, 1) infinite; }
+.w-splash-in { transform-box: fill-box; transform-origin: center; animation: w-splash-in var(--w-t, 7s) ease-out infinite; opacity: 0; }
+.w-splash-out { transform-box: fill-box; transform-origin: center; animation: w-splash-out var(--w-t, 7s) ease-out infinite; opacity: 0; }
+.w-prop { transform-box: fill-box; transform-origin: center; animation: w-prop 0.12s linear infinite; }
+.w-wave { transform-box: fill-box; transform-origin: 100% 50%; animation: w-wave 2.4s ease-in-out infinite; }
+.w-descend { animation: w-descend 7s cubic-bezier(0.2, 0.6, 0.4, 1) forwards; }
+.w-open { transform-box: fill-box; transform-origin: 50% 100%; animation: w-open 0.9s ease-out both; }
+.w-sway { transform-box: fill-box; transform-origin: 50% 0%; animation: w-sway 3.2s ease-in-out infinite; }
+.w-rally { animation: w-rally 3.6s ease-in-out infinite; }
+.w-pop { transform-box: fill-box; transform-origin: center; animation: w-pop 0.6s ease-out forwards; }
+.w-fade { transition: opacity 0.6s ease; }
+
+/* focus ring for svg buttons (padel ball, plane): hidden until keyboard focus */
+.w-focus-ring { opacity: 0; pointer-events: none; }
+[role="button"]:focus-visible > .w-focus-ring { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .w-drift, .w-shimmer, .w-bob, .w-spin, .w-flap, .w-flap-down, .w-glide, .w-leap, .w-splash-in,
+  .w-splash-out, .w-prop, .w-wave, .w-descend, .w-open, .w-sway, .w-rally, .w-pop {
+    animation: none !important;
+  }
+  .w-splash-in, .w-splash-out, .w-pop { opacity: 0; }
+  .w-fade { transition: none; }
+  .w-descend { transform: translate(var(--w-dx, -60px), var(--w-dy, 320px)); }
+}
