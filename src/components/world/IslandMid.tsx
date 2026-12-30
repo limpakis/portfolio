@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 import "./world.css";
-import { C, clamp01, gauss, hill, line, profile, rng, r1, useUid } from "./art";
+import { C, circlePath, clamp01, gauss, hill, line, mixHex, nightLayer, profile, rectPath, rng, rrectPath, r1, useUid } from "./art";
 import { Glow, Grain, HGrad, Shade, VGrad } from "./defs";
-import { Cypress, House, HouseLights, Olive, makeHouse, type HouseSpec } from "./parts";
+import { Cypress, House, Olive, makeHouse, type HouseSpec } from "./parts";
 
 export const ISLAND_MID_W = 4800;
 export const ISLAND_MID_H = 420;
@@ -69,6 +69,30 @@ const MILLS = [860, 945];
 const CHAPEL = { x: 1210 };
 const islet = hill(404, 3640, 240, 84, 3);
 
+/** Windmill sails: their own small svg (rotated by the compositor) over the windmill body. */
+function WindmillSails({ x, y, tint }: { x: number; y: number; tint: (c: string) => string }) {
+  const R = 40;
+  return (
+    <svg
+      data-amb=""
+      className="w-spin-el"
+      style={{ position: "absolute", left: x - 12 - R, top: y - 48 - R, overflow: "visible", ["--w-t" as string]: "18s" }}
+      width={2 * R}
+      height={2 * R}
+      viewBox={`${-R} ${-R} ${2 * R} ${2 * R}`}
+    >
+      {Array.from({ length: 8 }, (_, i) => (
+        <g key={i} transform={`rotate(${i * 45})`}>
+          <rect x="-0.7" y="-36" width="1.4" height="36" fill={tint("#9a8a76")} />
+          <path d="M0.7 -35 L9 -32 L4 -9 L0.7 -9Z" fill={tint("#fbf8f0")} opacity="0.92" />
+          <path d="M4 -9 L9 -32 L7.4 -32.4 L2.8 -9Z" fill={tint("#e0d9cc")} />
+        </g>
+      ))}
+      <circle r="3.2" fill={tint("#5b4a3a")} />
+    </svg>
+  );
+}
+
 function Windmill({ x, y }: { x: number; y: number }) {
   return (
     <g>
@@ -79,18 +103,6 @@ function Windmill({ x, y }: { x: number; y: number }) {
       <rect x={x + 3} y={y - 34} width="5" height="6" fill={C.glass} />
       <path d={`M${x - 13} ${y - 44}Q${x} ${y - 64} ${x + 13} ${y - 44}Z`} fill={C.wood} />
       <path d={`M${x - 13} ${y - 44}Q${x - 4} ${y - 60} ${x} ${y - 58}L${x - 2} ${y - 44}Z`} fill={C.woodDark} opacity="0.6" />
-      <g transform={`translate(${x - 12} ${y - 48})`}>
-        <g className="w-spin" style={{ ["--w-t" as string]: "18s" }}>
-          {Array.from({ length: 8 }, (_, i) => (
-            <g key={i} transform={`rotate(${i * 45})`}>
-              <rect x="-0.7" y="-36" width="1.4" height="36" fill="#9a8a76" />
-              <path d="M0.7 -35 L9 -32 L4 -9 L0.7 -9Z" fill="#fbf8f0" opacity="0.92" />
-              <path d="M4 -9 L9 -32 L7.4 -32.4 L2.8 -9Z" fill="#e0d9cc" />
-            </g>
-          ))}
-          <circle r="3.2" fill="#5b4a3a" />
-        </g>
-      </g>
     </g>
   );
 }
@@ -132,21 +144,37 @@ function Caique({ x, y, trim, s = 1 }: { x: number; y: number; trim: string; s?:
   );
 }
 
-function Sailboat({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+/** A sailboat bobbing at anchor: a small svg of its own, moved by the compositor. */
+function Sailboat({ x, y, s = 1, tint }: { x: number; y: number; s?: number; tint: (c: string) => string }) {
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <g className="w-bob" style={{ ["--w-t" as string]: "5s", ["--w-b" as string]: "1.5px" }}>
-        <ellipse cx="0" cy="4" rx="46" ry="3" fill="#0d3c63" opacity="0.25" />
-        <path d="M-40 -6 L44 -6 Q40 2 30 4 L-30 4 Q-38 0 -40 -6Z" fill="#fbfaf6" />
-        <path d="M-40 -6 L44 -6 L43 -3 L-39 -3Z" fill={C.blueDeep} />
-        <rect x="-1.2" y="-96" width="2.4" height="90" fill="#9aa3ad" />
-        <path d="M2 -94 L2 -10 L40 -10Z" fill="#f4f6f8" />
-        <path d="M2 -94 L2 -10 L14 -10Z" fill="#dfe5ec" />
-        <path d="M-3 -80 L-3 -10 L-30 -10Z" fill="#eef1f4" />
-      </g>
-    </g>
+    <div data-amb="" style={{ position: "absolute", left: x, top: y, transform: `scale(${s})`, transformOrigin: "0 0" }}>
+      <svg
+        className="w-bob"
+        style={{ position: "absolute", left: -50, top: -100, overflow: "visible", ["--w-t" as string]: "5s", ["--w-b" as string]: "1.5px" }}
+        width="100"
+        height="110"
+        viewBox="-50 -100 100 110"
+      >
+        <ellipse cx="0" cy="4" rx="46" ry="3" fill={tint("#0d3c63")} opacity="0.25" />
+        <path d="M-40 -6 L44 -6 Q40 2 30 4 L-30 4 Q-38 0 -40 -6Z" fill={tint("#fbfaf6")} />
+        <path d="M-40 -6 L44 -6 L43 -3 L-39 -3Z" fill={tint(C.blueDeep)} />
+        <rect x="-1.2" y="-96" width="2.4" height="90" fill={tint("#9aa3ad")} />
+        <path d="M2 -94 L2 -10 L40 -10Z" fill={tint("#f4f6f8")} />
+        <path d="M2 -94 L2 -10 L14 -10Z" fill={tint("#dfe5ec")} />
+        <path d="M-3 -80 L-3 -10 L-30 -10Z" fill={tint("#eef1f4")} />
+      </svg>
+    </div>
   );
 }
+
+const SCRUB_PATHS = [C.scrub, C.olive].map((c) => SCRUB.filter((d) => d.c === c).map((d) => circlePath(d.x, d.y, d.r)).join(""));
+/** Night window and door glow of every house, as two paths. */
+const HOUSE_WINDOWS = HOUSES.flatMap((h) => h.windows.filter((_, i) => h.lit[i]).map((wx) => rectPath(h.x + wx, h.y - h.h + h.h * 0.3, 6, 7))).join("");
+const HOUSE_DOORS = HOUSES.filter((h) => h.lit[h.windows.length]).map((h) => rrectPath(h.x + h.door, h.y - 12, 7, 12, 3.5)).join("");
+const SAILBOATS = [
+  { x: 2980, y: H - 10, s: 0.9 },
+  { x: 4300, y: H - 22, s: 0.6 },
+];
 
 /** The home island: terraced hills, whitewashed village, chapel, windmills, harbour; open sea with an islet. */
 export default function IslandMid({ night = 0, className, style }: { night?: number; className?: string; style?: CSSProperties }) {
@@ -155,121 +183,129 @@ export default function IslandMid({ night = 0, className, style }: { night?: num
   const islandPath = profile(gy, X0, X1, 20, H);
   const ridgePath = profile((x) => H - ridgeH(x), X0, X1 - 300, 24, H);
   const isletPath = profile((x) => H - 6 - islet(x), 3400, 3880, 12, H);
+  // the sails and boats sit outside the svg (so they animate on the compositor); the night tint
+  // the svg applies with its mask is mixed into their colours instead
+  const tint = (c: string) => (n > 0 ? mixHex(c, "#16244a", n * 0.72) : c);
   return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      style={{ display: "block", pointerEvents: "none", ...style }}
-      width={W}
-      height={H}
-      viewBox={`0 0 ${W} ${H}`}
-      preserveAspectRatio="xMinYMax meet"
-    >
-      <defs>
-        <VGrad id={u("ridge")} stops={[[0, "#b7b9b2"], [1, "#c9c4b0"]]} />
-        <VGrad id={u("land")} stops={[[0, "#d9be8e"], [0.5, "#cfae7c"], [1, "#b08b5d"]]} />
-        <HGrad id={u("landShade")} stops={[[0, "#6b5236", 0.35], [0.3, "#6b5236", 0.05], [0.6, "#6b5236", 0.15], [1, "#6b5236", 0.4]]} />
-        <VGrad id={u("rock")} stops={[[0, "#a48b6c"], [1, "#7b6650"]]} />
-        <VGrad id={u("wall")} stops={[[0, "#fdfcf8"], [1, "#ebe8e0"]]} />
-        <radialGradient id={u("dome")} cx="0.35" cy="0.3" r="0.8">
-          <stop offset="0" stopColor="#3f8ad0" />
-          <stop offset="1" stopColor="#174c86" />
-        </radialGradient>
-        <Grain id={u("grain")} seed={3} color="#5a4127" opacity={0.12} />
-        <Shade id={u("shade")} />
-        <Glow id={u("glow")} color="#ffc56e" />
-        <Glow id={u("beam")} color="#fff1c4" />
-        <clipPath id={u("clip")}>
-          <path d={islandPath} />
-        </clipPath>
-        <mask id={u("mask")} style={{ maskType: "alpha" }}>
-          <use href={`#${u("scene")}`} />
-        </mask>
-      </defs>
+    <div aria-hidden="true" className={className} style={{ position: "relative", width: W, height: H, pointerEvents: "none", ...style }}>
+      <svg
+        style={{ display: "block" }}
+        width={W}
+        height={H}
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="xMinYMax meet"
+      >
+        <defs>
+          <VGrad id={u("ridge")} stops={[[0, "#b7b9b2"], [1, "#c9c4b0"]]} />
+          <VGrad id={u("land")} stops={[[0, "#d9be8e"], [0.5, "#cfae7c"], [1, "#b08b5d"]]} />
+          <HGrad id={u("landShade")} stops={[[0, "#6b5236", 0.35], [0.3, "#6b5236", 0.05], [0.6, "#6b5236", 0.15], [1, "#6b5236", 0.4]]} />
+          <VGrad id={u("rock")} stops={[[0, "#a48b6c"], [1, "#7b6650"]]} />
+          <VGrad id={u("wall")} stops={[[0, "#fdfcf8"], [1, "#ebe8e0"]]} />
+          <radialGradient id={u("dome")} cx="0.35" cy="0.3" r="0.8">
+            <stop offset="0" stopColor="#3f8ad0" />
+            <stop offset="1" stopColor="#174c86" />
+          </radialGradient>
+          <Grain id={u("grain")} seed={3} color="#5a4127" opacity={0.12} />
+          <Shade id={u("shade")} />
+          <Glow id={u("glow")} color="#ffc56e" />
+          <Glow id={u("beam")} color="#fff1c4" />
+          <clipPath id={u("clip")}>
+            <path d={islandPath} />
+          </clipPath>
+          <mask id={u("mask")} style={{ maskType: "alpha" }}>
+            <use href={`#${u("scene")}`} />
+          </mask>
+        </defs>
 
-      <g id={u("scene")}>
-        <path d={ridgePath} fill={`url(#${u("ridge")})`} />
-        <path d={islandPath} fill={`url(#${u("land")})`} />
-        <g clipPath={`url(#${u("clip")})`}>
-          <path d={islandPath} fill={`url(#${u("grain")})`} />
-          <rect x={X0} y="0" width={X1 - X0} height={H} fill={`url(#${u("landShade")})`} />
-          {/* dry-stone terraces */}
-          {Array.from({ length: 7 }, (_, k) => (
-            <g key={k} opacity={r1(0.55 - k * 0.05)}>
-              <path d={line((x) => gy(x) + 24 + k * 34 + 4 * Math.sin(x / 90 + k), X0, X1, 40)} stroke="#a7865a" strokeWidth="1.6" fill="none" opacity="0.4" />
-              <path d={line((x) => gy(x) + 26 + k * 34 + 4 * Math.sin(x / 90 + k), X0, X1, 40)} stroke="#ead6ad" strokeWidth="1" fill="none" opacity="0.45" />
-            </g>
+        <g id={u("scene")}>
+          <path d={ridgePath} fill={`url(#${u("ridge")})`} />
+          <path d={islandPath} fill={`url(#${u("land")})`} />
+          <g clipPath={`url(#${u("clip")})`}>
+            <path d={islandPath} fill={`url(#${u("grain")})`} />
+            <rect x={X0} y="0" width={X1 - X0} height={H} fill={`url(#${u("landShade")})`} />
+            {/* dry-stone terraces */}
+            {Array.from({ length: 7 }, (_, k) => (
+              <g key={k} opacity={r1(0.55 - k * 0.05)}>
+                <path d={line((x) => gy(x) + 24 + k * 34 + 4 * Math.sin(x / 90 + k), X0, X1, 40)} stroke="#a7865a" strokeWidth="1.6" fill="none" opacity="0.4" />
+                <path d={line((x) => gy(x) + 26 + k * 34 + 4 * Math.sin(x / 90 + k), X0, X1, 40)} stroke="#ead6ad" strokeWidth="1" fill="none" opacity="0.45" />
+              </g>
+            ))}
+            {SCRUB_PATHS.map((d, i) => (
+              <path key={i} d={d} fill={i ? C.olive : C.scrub} opacity="0.75" />
+            ))}
+            {/* rocky shoreline */}
+            <path d={profile((x) => H - 30 - 8 * Math.sin(x / 17) - 5 * Math.sin(x / 7.3), X0, X1, 10, H)} fill={`url(#${u("rock")})`} />
+            <path d={profile((x) => H - 14 - 4 * Math.sin(x / 11), X0, X1, 10, H)} fill="#6e5a46" opacity="0.6" />
+          </g>
+          {OLIVES.slice(0, Math.floor(OLIVES.length / 2)).map((o, i) => (
+            <Olive key={i} x={o.x} y={o.y} scale={o.s} seed={i} />
           ))}
-          {SCRUB.map((d, i) => (
-            <circle key={i} cx={d.x} cy={d.y} r={d.r} fill={d.c} opacity="0.75" />
+          {MILLS.map((mx) => (
+            <Windmill key={mx} x={mx} y={gy(mx) + 6} />
           ))}
-          {/* rocky shoreline */}
-          <path d={profile((x) => H - 30 - 8 * Math.sin(x / 17) - 5 * Math.sin(x / 7.3), X0, X1, 10, H)} fill={`url(#${u("rock")})`} />
-          <path d={profile((x) => H - 14 - 4 * Math.sin(x / 11), X0, X1, 10, H)} fill="#6e5a46" opacity="0.6" />
+          {HOUSES.map((h, i) => (
+            <House key={i} s={h} wall={`url(#${u("wall")})`} />
+          ))}
+          <Chapel x={CHAPEL.x} y={gy(CHAPEL.x) + 14} u={u} />
+          <Cypress x={CHAPEL.x + 78} y={gy(CHAPEL.x + 78) + 16} h={64} seed={2} />
+          <Cypress x={CHAPEL.x + 92} y={gy(CHAPEL.x + 92) + 18} h={48} seed={3} />
+          <Cypress x={540} y={gy(540) + 30} h={56} seed={4} />
+          {OLIVES.slice(Math.floor(OLIVES.length / 2)).map((o, i) => (
+            <Olive key={i} x={o.x} y={o.y} scale={o.s} seed={i + 50} />
+          ))}
+          {/* harbour quay */}
+          <rect x="1760" y={H - 30} width="640" height="22" fill="#d8d0c2" />
+          <rect x="1760" y={H - 30} width="640" height="4" fill="#efe9de" />
+          <rect x="1760" y={H - 12} width="640" height="9" fill="#9c8f7c" />
+          <rect x="1760" y={H - 3} width="640" height="3" fill="#0d3c63" opacity="0.3" />
+          {[1800, 1920, 2040, 2160, 2280].map((bx) => (
+            <rect key={bx} x={bx} y={H - 36} width="6" height="7" rx="2" fill={C.slate} />
+          ))}
+          <Caique x={1880} y={H - 4} trim={C.blue} s={0.9} />
+          <Caique x={2010} y={H - 3} trim="#c0453a" />
+          <Caique x={2200} y={H - 4} trim="#e0a03a" s={0.85} />
+          {/* islet with lighthouse */}
+          <path d={isletPath} fill={`url(#${u("land")})`} />
+          <path d={isletPath} fill={`url(#${u("grain")})`} />
+          <path d={profile((x) => H - 18 - 5 * Math.sin(x / 9), 3410, 3870, 10, H)} fill={`url(#${u("rock")})`} />
+          <g transform={`translate(3660 ${H - 6 - islet(3660) + 6})`}>
+            <rect x="-34" y="-20" width="26" height="20" fill="#f6f4ee" />
+            <rect x="-40" y="-20" width="6" height="20" fill={C.whiteShadow} />
+            <rect x="-26" y="-12" width="6" height="7" fill={C.blue} />
+            <path d="M-8 0 L-6 -56 L6 -56 L8 0Z" fill="#fbfaf6" />
+            <path d="M-8 0 L-6 -56 L-1 -56 L-2 0Z" fill="#dde1e8" />
+            <rect x="-9" y="-60" width="18" height="4" fill={C.slate} />
+            <rect x="-5" y="-70" width="10" height="10" fill="#f8e7b0" />
+            <path d="M-6 -70 Q0 -79 6 -70Z" fill={C.slate} />
+          </g>
+          <rect x={X0} y={H - 3} width={X1 - X0 - 120} height="3" fill="#ffffff" opacity="0.55" />
+          <rect x="3420" y={H - 3} width="440" height="3" fill="#ffffff" opacity="0.5" />
         </g>
-        {OLIVES.slice(0, Math.floor(OLIVES.length / 2)).map((o, i) => (
-          <Olive key={i} x={o.x} y={o.y} scale={o.s} seed={i} />
-        ))}
-        {MILLS.map((mx) => (
-          <Windmill key={mx} x={mx} y={gy(mx) + 6} />
-        ))}
-        {HOUSES.map((h, i) => (
-          <House key={i} s={h} wall={`url(#${u("wall")})`} />
-        ))}
-        <Chapel x={CHAPEL.x} y={gy(CHAPEL.x) + 14} u={u} />
-        <Cypress x={CHAPEL.x + 78} y={gy(CHAPEL.x + 78) + 16} h={64} seed={2} />
-        <Cypress x={CHAPEL.x + 92} y={gy(CHAPEL.x + 92) + 18} h={48} seed={3} />
-        <Cypress x={540} y={gy(540) + 30} h={56} seed={4} />
-        {OLIVES.slice(Math.floor(OLIVES.length / 2)).map((o, i) => (
-          <Olive key={i} x={o.x} y={o.y} scale={o.s} seed={i + 50} />
-        ))}
-        {/* harbour quay */}
-        <rect x="1760" y={H - 30} width="640" height="22" fill="#d8d0c2" />
-        <rect x="1760" y={H - 30} width="640" height="4" fill="#efe9de" />
-        <rect x="1760" y={H - 12} width="640" height="9" fill="#9c8f7c" />
-        <rect x="1760" y={H - 3} width="640" height="3" fill="#0d3c63" opacity="0.3" />
-        {[1800, 1920, 2040, 2160, 2280].map((bx) => (
-          <rect key={bx} x={bx} y={H - 36} width="6" height="7" rx="2" fill={C.slate} />
-        ))}
-        <Caique x={1880} y={H - 4} trim={C.blue} s={0.9} />
-        <Caique x={2010} y={H - 3} trim="#c0453a" />
-        <Caique x={2200} y={H - 4} trim="#e0a03a" s={0.85} />
-        {/* islet with lighthouse */}
-        <path d={isletPath} fill={`url(#${u("land")})`} />
-        <path d={isletPath} fill={`url(#${u("grain")})`} />
-        <path d={profile((x) => H - 18 - 5 * Math.sin(x / 9), 3410, 3870, 10, H)} fill={`url(#${u("rock")})`} />
-        <g transform={`translate(3660 ${H - 6 - islet(3660) + 6})`}>
-          <rect x="-34" y="-20" width="26" height="20" fill="#f6f4ee" />
-          <rect x="-40" y="-20" width="6" height="20" fill={C.whiteShadow} />
-          <rect x="-26" y="-12" width="6" height="7" fill={C.blue} />
-          <path d="M-8 0 L-6 -56 L6 -56 L8 0Z" fill="#fbfaf6" />
-          <path d="M-8 0 L-6 -56 L-1 -56 L-2 0Z" fill="#dde1e8" />
-          <rect x="-9" y="-60" width="18" height="4" fill={C.slate} />
-          <rect x="-5" y="-70" width="10" height="10" fill="#f8e7b0" />
-          <path d="M-6 -70 Q0 -79 6 -70Z" fill={C.slate} />
-        </g>
-        <Sailboat x={2980} y={H - 10} s={0.9} />
-        <Sailboat x={4300} y={H - 22} s={0.6} />
-        <rect x={X0} y={H - 3} width={X1 - X0 - 120} height="3" fill="#ffffff" opacity="0.55" />
-        <rect x="3420" y={H - 3} width="440" height="3" fill="#ffffff" opacity="0.5" />
-      </g>
 
-      {/* evening: whole layer sinks into blue */}
-      <rect width={W} height={H} fill="#16244a" mask={`url(#${u("mask")})`} opacity={r1(n * 0.72 * 100) / 100} />
+        {/* evening: whole layer sinks into blue */}
+        {n > 0 && <rect width={W} height={H} fill="#16244a" mask={`url(#${u("mask")})`} opacity={r1(n * 0.72 * 100) / 100} />}
 
-      <g opacity={r1(n * 100) / 100}>
-        {HOUSES.map((h, i) => (
-          <HouseLights key={i} s={h} />
-        ))}
-        {HOUSES.filter((_, i) => i % 5 === 0).map((h, i) => (
-          <circle key={i} cx={h.x + h.w / 2} cy={h.y - h.h / 2} r="26" fill={`url(#${u("glow")})`} opacity="0.35" />
-        ))}
-        <circle cx="3660" cy={H - islet(3660) - 65} r="60" fill={`url(#${u("beam")})`} />
-        <rect x="3655" y={H - islet(3660) - 70} width="10" height="10" fill="#fff3c8" />
-        {[1800, 2040, 2280].map((lx) => (
-          <circle key={lx} cx={lx} cy={H - 44} r="18" fill={`url(#${u("glow")})`} />
-        ))}
-      </g>
-    </svg>
+      </svg>
+      {n > 0 && (
+        <svg style={nightLayer(r1(n * 100) / 100)} width={W} height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMinYMax meet">
+          <path d={HOUSE_WINDOWS} fill="#ffd27e" />
+          <path d={HOUSE_DOORS} fill="#ffbf66" opacity="0.85" />
+          {HOUSES.filter((_, i) => i % 5 === 0).map((h, i) => (
+            <circle key={i} cx={h.x + h.w / 2} cy={h.y - h.h / 2} r="26" fill={`url(#${u("glow")})`} opacity="0.35" />
+          ))}
+          <circle cx="3660" cy={H - islet(3660) - 65} r="60" fill={`url(#${u("beam")})`} />
+          <rect x="3655" y={H - islet(3660) - 70} width="10" height="10" fill="#fff3c8" />
+          {[1800, 2040, 2280].map((lx) => (
+            <circle key={lx} cx={lx} cy={H - 44} r="18" fill={`url(#${u("glow")})`} />
+          ))}
+        </svg>
+      )}
+      {MILLS.map((mx) => (
+        <WindmillSails key={mx} x={mx} y={gy(mx) + 6} tint={tint} />
+      ))}
+      {SAILBOATS.map((b) => (
+        <Sailboat key={b.x} {...b} tint={tint} />
+      ))}
+    </div>
   );
 }

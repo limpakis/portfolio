@@ -41,6 +41,9 @@ const DECK_WORLD_X = FERRY_X + FERRY_DECK.x;
 const FERRY_BOTTOM = FEET - (FERRY_H - FERRY_DECK.y);
 const FERRY_INNER = { transform: `scale(${FERRY_SCALE})`, transformOrigin: `${FERRY_DECK.x}px ${FERRY_DECK.y}px` } as const;
 const SPEED = { far: 0.12, mid: 0.35, near: 1 } as const;
+/** A layer or unit counts as on screen (its ambient motion runs) this many px before it enters,
+ *  so motion that restarts does so out of sight. */
+const IDLE_MARGIN = 100;
 
 /** Foreground world width chosen so the hero reaches the ferry deck exactly at BOARD_AT. */
 function makeLayout(W: number, H: number): Layout {
@@ -53,6 +56,11 @@ const smooth = (t: number) => {
   return c * c * (3 - 2 * c);
 };
 const quantise = (v: number, step: number) => Math.round(v / step) * step;
+/** Snaps a translation to whole device pixels. A layer at a fractional offset is resampled
+ *  (bilinear) by the compositor every frame; at a whole-pixel offset it is a plain copy, which
+ *  is several times cheaper for the wide layers, above all where compositing runs on the CPU. */
+let DPR = 1;
+const snap = (v: number) => (Math.round(v * DPR) / DPR).toFixed(2);
 
 type LayerKey =
   | "islandFar" | "islandMid" | "islandPath" | "portFar" | "cityLights" | "portMid" | "promenade"
@@ -133,6 +141,11 @@ export default function Journey({ projects }: { projects: Project[] }) {
   const hintEl = useRef<HTMLDivElement>(null);
   const facing = useRef(1);
   const last = useRef({ p: -1, world: -1, facing: 0 });
+  /** Horizontal extent of each moving layer's art, in layer px (see measureExtents). */
+  const extents = useRef(new Map<HTMLElement, [number, number]>());
+  /** Smaller units with ambient motion inside a layer ([data-amb]: one gull, one dolphin, a windmill). */
+  const units = useRef(new Map<HTMLElement, { el: HTMLElement; a: number; b: number }[]>());
+  const idleState = useRef(new Map<HTMLElement, boolean>());
 
   const [lay, setLay] = useState<Layout>(DEFAULT_LAYOUT);
   const [qp, setQp] = useState(0); // progress quantised for prop-driven art (colours, night)
@@ -144,6 +157,58 @@ export default function Journey({ projects }: { projects: Project[] }) {
   const registerLayer = useCallback((el: HTMLDivElement | null) => {
     if (el) layerEls.current[el.dataset.layer as LayerKey] = el;
   }, []);
+
+  /** Measures where each layer's art starts and ends (layer px), so apply() can tell which
+   *  layers are on screen. Run once per layout, not per frame. */
+  const measureExtents = useCallback(() => {
+    const m = new Map<HTMLElement, [number, number]>();
+    const um = new Map<HTMLElement, { el: HTMLElement; a: number; b: number }[]>();
+    const span = (root: Element, base: number): [number, number] => {
+      let a = Infinity;
+      let b = -Infinity;
+      const svgs = root instanceof SVGSVGElement ? [root] : root.querySelectorAll("svg");
+      svgs.forEach((svg) => {
+        const r = svg.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return;
+        a = Math.min(a, r.left - base);
+        b = Math.max(b, r.right - base);
+      });
+      return [a, b];
+    };
+    for (const el of [...Object.values(layerEls.current), ferryEl.current]) {
+      if (!el) continue;
+      const base = el.getBoundingClientRect().left;
+      const [a, b] = span(el, base);
+      if (a < b) m.set(el, [a, b]);
+      const list: { el: HTMLElement; a: number; b: number }[] = [];
+      el.querySelectorAll<HTMLElement>("[data-amb]").forEach((u) => {
+        const [ua, ub] = span(u, base);
+        if (ua < ub) list.push({ el: u, a: ua, b: ub });
+      });
+      if (list.length) um.set(el, list);
+    }
+    extents.current = m;
+    units.current = um;
+  }, []);
+
+  /** Ambient animations of a layer (or of a unit inside it) that is faded out or off screen
+   *  stop: data-idle drops looping motion and pauses one-shot motion inside it (world.css). */
+  const setIdle = useCallback((el: HTMLElement, idle: boolean) => {
+    if (idleState.current.get(el) === idle) return;
+    idleState.current.set(el, idle);
+    el.toggleAttribute("data-idle", idle);
+  }, []);
+  const cull = useCallback(
+    (el: HTMLElement, x: number, visible: boolean, W: number) => {
+      const near = (a: number, b: number) => x + b > -IDLE_MARGIN && x + a < W + IDLE_MARGIN;
+      const ext = extents.current.get(el);
+      const on = visible && (!ext || near(ext[0], ext[1]));
+      setIdle(el, !on);
+      // units inside an idle layer are already paused by it; leave their own flag as it was
+      if (on) for (const u of units.current.get(el) ?? []) setIdle(u.el, !near(u.a, u.b));
+    },
+    [setIdle],
+  );
 
   /** Writes every transform/opacity for the current progress. Called by the gsap ticker. */
   const apply = useCallback((force = false) => {
@@ -161,12 +226,15 @@ export default function Journey({ projects }: { projects: Project[] }) {
       if (!el) continue;
       const spec = LAYERS[k];
       const x = spec.x0(l) + layerX(pc, spec.speed, l.world);
-      el.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+      el.style.transform = `translate3d(${snap(x)}px,0,0)`;
+      let shown = true;
       if (spec.group) {
         const o = groupOpacity(spec.group, p);
+        shown = o >= 0.002;
         el.style.opacity = o.toFixed(3);
-        el.style.visibility = o < 0.002 ? "hidden" : "visible";
+        el.style.visibility = shown ? "visible" : "hidden";
       }
+      cull(el, x, shown, l.W);
     }
 
     // ferry: docked at the island quay, carries the hero across, then stays moored at the port
@@ -174,12 +242,15 @@ export default function Journey({ projects }: { projects: Project[] }) {
     const camB = BOARD_AT * l.world;
     const camA = ARRIVE_AT * l.world;
     const ferryWorld = FERRY_X + Math.min(Math.max(cam, camB), camA) - camB;
-    if (ferryEl.current) ferryEl.current.style.transform = `translate3d(${(ferryWorld - cam).toFixed(1)}px,0,0)`;
+    if (ferryEl.current) {
+      ferryEl.current.style.transform = `translate3d(${snap(ferryWorld - cam)}px,0,0)`;
+      cull(ferryEl.current, ferryWorld - cam, true, l.W);
+    }
 
     // hero: fixed at HERO_X; walks forward on screen once the camera has stopped
     const heroX = Math.min(HERO_X * l.W + Math.max(0, p - CAM_END) * l.world, 0.55 * l.W);
     if (heroEl.current) {
-      heroEl.current.style.transform = `translate3d(${(heroX - HERO_W / 2).toFixed(1)}px,0,0) scaleX(${facing.current})`;
+      heroEl.current.style.transform = `translate3d(${snap(heroX - HERO_W / 2)}px,0,0) scaleX(${facing.current})`;
     }
 
     // sky: cross-fade the two keyframe gradients around p (opacity only)
@@ -194,12 +265,17 @@ export default function Journey({ projects }: { projects: Project[] }) {
     if (sunEl.current) {
       const su = sun(p);
       const yq = quantise(sun(quantise(p, 0.02)).yVh, 1);
-      sunEl.current.style.transform = `translate3d(${su.xVw.toFixed(2)}vw,${(su.yVh - yq).toFixed(2)}vh,0)`;
+      sunEl.current.style.transform = `translate3d(${snap((su.xVw * l.W) / 100)}px,${snap(((su.yVh - yq) * l.H) / 100)}px,0)`;
       sunEl.current.style.opacity = (1 - smooth((p - 0.8) / 0.05)).toFixed(3);
     }
 
     if (barEl.current) barEl.current.style.transform = `scaleX(${p.toFixed(4)})`;
-    if (hintEl.current) hintEl.current.style.opacity = (1 - smooth(p / 0.03)).toFixed(3);
+    if (hintEl.current) {
+      const o = 1 - smooth(p / 0.03);
+      hintEl.current.style.opacity = o.toFixed(3);
+      // hidden once faded, so its backdrop blur is not redrawn under the moving scene
+      hintEl.current.style.visibility = o < 0.002 ? "hidden" : "visible";
+    }
 
     // discrete state (rare React renders)
     const q = quantise(p, 0.02);
@@ -208,12 +284,18 @@ export default function Journey({ projects }: { projects: Project[] }) {
     setOnFerry((prev) => (prev === f ? prev : f));
     const sail = ferryState(p) === "sailing";
     setSailing((prev) => (prev === sail ? prev : sail));
-  }, []);
+  }, [cull]);
 
   // after any React render, re-apply so imperative styles win over freshly rendered props
   useLayoutEffect(() => {
     apply(true);
   });
+
+  // where the art sits only changes with the layout
+  useLayoutEffect(() => {
+    measureExtents();
+    apply(true);
+  }, [lay, measureExtents, apply]);
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
@@ -221,6 +303,7 @@ export default function Journey({ projects }: { projects: Project[] }) {
     if (!track) return;
 
     const measure = () => {
+      DPR = window.devicePixelRatio || 1;
       layout.current = makeLayout(window.innerWidth, window.innerHeight);
       setLay((prev) => (prev.W === layout.current.W && prev.H === layout.current.H ? prev : layout.current));
     };

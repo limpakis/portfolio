@@ -7,12 +7,32 @@ const ROWS = [
   { y: 0.02, w: 90, len: 10, h: 1, t: 14, o: 0.5 },
   { y: 0.06, w: 120, len: 14, h: 1, t: 12, o: 0.45 },
   { y: 0.11, w: 150, len: 20, h: 1.4, t: 11, o: 0.4 },
-  { y: 0.18, w: 190, len: 26, h: 1.6, t: 10, o: 0.38 },
+  { y: 0.18, w: 180, len: 26, h: 1.6, t: 10, o: 0.38 },
   { y: 0.27, w: 240, len: 36, h: 2, t: 9, o: 0.34 },
   { y: 0.38, w: 300, len: 48, h: 2.4, t: 8, o: 0.3 },
   { y: 0.52, w: 360, len: 62, h: 3, t: 7, o: 0.28 },
   { y: 0.68, w: 440, len: 80, h: 3.4, t: 6.5, o: 0.26 },
   { y: 0.86, w: 520, len: 96, h: 4, t: 6, o: 0.24 },
+];
+
+/**
+ * Rows that drift together, each group one composited element. The far rows barely move, so
+ * they share one drift (over a distance every row's pattern repeats in); the near rows, where
+ * the speed difference shows, drift on their own.
+ */
+const DRIFTS = [
+  { rows: [0, 1, 2, 3], d: 1800, t: 150 },
+  { rows: [4, 5], d: 1200, t: 37.5 },
+  { rows: [6], d: 360, t: 7 },
+  { rows: [7], d: 440, t: 6.5 },
+  { rows: [8], d: 520, t: 6 },
+];
+
+/** Sun / moon reflection dashes twinkle in two interleaved groups (one opacity animation each),
+ *  half a period apart, so one set brightens as the other fades and the column never dims as a whole. */
+const SUN_GROUPS = [
+  { t: 2.8, delay: 0 },
+  { t: 2.8, delay: -1.4 },
 ];
 
 function dashes(seed: number, w: number, len: number) {
@@ -52,9 +72,14 @@ export default function Sea({
     const g = (rand() + rand() + rand() + rand() - 2) / 1.4;
     return { y: r1(k * 96 + 0.5), w: r1(3 + k * 26 + rand() * 22), dx: r1(g * spread), h: r1(0.5 + k * 1.6), t: r1(1.6 + rand() * 2.6) };
   });
+  // the night water used to be drawn over the glints; folding it into their opacity gives the same look
+  const rowO = (o: number) => r1(o * (1 - n * 0.6) * (1 - n * 0.82) * 100) / 100;
+  const abs: CSSProperties = { position: "absolute", left: 0, top: 0, display: "block" };
+  // a 1px-wide column at x, stretched to the sea height (viewBox y: 0..100)
+  const column = (x: string, extra?: CSSProperties): CSSProperties => ({ ...abs, left: x, overflow: "visible", ...extra });
   return (
     <div aria-hidden="true" className={className} style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", ...style }}>
-      <svg width="100%" height="100%" style={{ display: "block" }}>
+      <svg width="100%" height="100%" style={abs}>
         <defs>
           <linearGradient id={u("water")} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#7fbde0" />
@@ -70,17 +95,6 @@ export default function Sea({
             <stop offset="0" stopColor="#1a2a52" />
             <stop offset="1" stopColor="#06101f" />
           </linearGradient>
-          {ROWS.map((row, i) => (
-            <pattern key={i} id={u(`g${i}`)} width={row.w} height="8" patternUnits="userSpaceOnUse">
-              {dashes(i * 31 + 5, row.w, row.len).map((d, j) => (
-                <rect key={j} x={d.x} y={d.dy} width={d.l} height={row.h} rx={row.h / 2} fill="#ffffff" />
-              ))}
-            </pattern>
-          ))}
-          <radialGradient id={u("col")}>
-            <stop offset="0" stopColor="#fff4d6" stopOpacity="0.45" />
-            <stop offset="1" stopColor="#fff4d6" stopOpacity="0" />
-          </radialGradient>
           <radialGradient id={u("swell")}>
             <stop offset="0" stopColor="#0d4470" stopOpacity="0.28" />
             <stop offset="1" stopColor="#0d4470" stopOpacity="0" />
@@ -96,54 +110,114 @@ export default function Sea({
         </svg>
         {/* horizon line */}
         <rect width="100%" height="1.5" fill="#ffffff" opacity={r1((0.35 - n * 0.2) * 100) / 100} />
-        {ROWS.map((row, i) => (
-          <g key={i} opacity={r1(row.o * (1 - n * 0.6) * 100) / 100}>
-            <g className="w-drift" style={{ ["--w-d" as string]: `-${row.w}px`, ["--w-t" as string]: `${row.t}s` }}>
-              <rect x={-row.w} y={`${row.y * 100}%`} width="8000" height="8" fill={`url(#${u(`g${i}`)})`} />
-            </g>
-          </g>
-        ))}
         {/* night water */}
-        <rect width="100%" height="100%" fill={`url(#${u("nightW")})`} opacity={r1(n * 0.82 * 100) / 100} />
-        {/* sun reflection column */}
-        {sunXVw !== undefined && (
-          <svg x={`${sunXVw}%`} width="1" height="100%" overflow="visible" viewBox="0 0 1 100" preserveAspectRatio="none">
-            <g opacity={r1((1 - n) * 100) / 100}>
-              <ellipse cx="0" cy="40" rx="70" ry="60" fill={`url(#${u("col")})`} opacity="0.5" />
-              {sunCol.map((s, i) => (
-                <rect
-                  key={i}
-                  className="w-shimmer"
-                  style={{ ["--w-t" as string]: `${s.t}s`, ["--w-o1" as string]: "0.25", ["--w-o2" as string]: "0.85" }}
-                  x={s.dx - s.w / 2}
-                  y={s.y}
-                  width={s.w}
-                  height={s.h * 0.5}
-                  rx="0.3"
-                  fill="#fff4d6"
-                />
-              ))}
-            </g>
-          </svg>
-        )}
-        {/* moon reflection */}
-        <svg x={`${MOON.xVw}%`} width="1" height="100%" overflow="visible" viewBox="0 0 1 100" preserveAspectRatio="none">
-          <g opacity={r1(n * 0.8 * 100) / 100}>
-            {sunCol.slice(0, 30).map((s, i) => (
-              <rect
-                key={i}
-                className="w-shimmer"
-                style={{ ["--w-t" as string]: `${s.t + 1}s`, ["--w-o1" as string]: "0.2", ["--w-o2" as string]: "0.7" }}
-                x={s.dx * 0.6 - s.w * 0.3}
-                y={s.y}
-                width={s.w * 0.6}
-                height={s.h * 0.3}
-                fill="#e8efff"
-              />
-            ))}
-          </g>
-        </svg>
+        {n > 0 && <rect width="100%" height="100%" fill={`url(#${u("nightW")})`} opacity={r1(n * 0.82 * 100) / 100} />}
       </svg>
+      {/* glint rows: each drift group is one element sliding left by a whole number of pattern tiles */}
+      {DRIFTS.map((g, k) => {
+        const y0 = ROWS[g.rows[0]].y;
+        const span = ROWS[g.rows[g.rows.length - 1]].y - y0;
+        return (
+          <div
+            key={k}
+            className="w-drift"
+            style={{
+              position: "absolute",
+              left: 0,
+              top: `${y0 * 100}%`,
+              height: `${span * 100}%`,
+              width: `calc(100% + ${g.d}px)`,
+              ["--w-d" as string]: `-${g.d}px`,
+              ["--w-t" as string]: `${g.t}s`,
+            }}
+          >
+            {g.rows.map((i) => {
+              const row = ROWS[i];
+              return (
+                <svg
+                  key={i}
+                  width="100%"
+                  height="8"
+                  style={{ ...abs, top: span ? `${((row.y - y0) / span) * 100}%` : 0 }}
+                  opacity={rowO(row.o)}
+                >
+                  <defs>
+                    <pattern id={u(`g${i}`)} width={row.w} height="8" patternUnits="userSpaceOnUse">
+                      {dashes(i * 31 + 5, row.w, row.len).map((d, j) => (
+                        <rect key={j} x={d.x} y={d.dy} width={d.l} height={row.h} rx={row.h / 2} fill="#ffffff" />
+                      ))}
+                    </pattern>
+                  </defs>
+                  <rect width="100%" height="8" fill={`url(#${u(`g${i}`)})`} />
+                </svg>
+              );
+            })}
+          </div>
+        );
+      })}
+      {/* sun reflection column */}
+      {sunXVw !== undefined && n < 1 && (
+        <>
+          <svg width="1" height="100%" style={column(`${sunXVw}%`)} viewBox="0 0 1 100" preserveAspectRatio="none">
+            <defs>
+              <radialGradient id={u("col")}>
+                <stop offset="0" stopColor="#fff4d6" stopOpacity="0.45" />
+                <stop offset="1" stopColor="#fff4d6" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <ellipse cx="0" cy="40" rx="70" ry="60" fill={`url(#${u("col")})`} opacity={r1((1 - n) * 50) / 100} />
+          </svg>
+          {SUN_GROUPS.map((g, k) => (
+            <svg
+              key={k}
+              className="w-shimmer"
+              width="1"
+              height="100%"
+              viewBox="0 0 1 100"
+              preserveAspectRatio="none"
+              style={column(`${sunXVw}%`, {
+                ["--w-t" as string]: `${g.t}s`,
+                animationDelay: `${g.delay}s`,
+                ["--w-o1" as string]: String(r1(25 * (1 - n)) / 100),
+                ["--w-o2" as string]: String(r1(85 * (1 - n)) / 100),
+              })}
+            >
+              <path d={dashPath(sunCol.filter((_, i) => i % SUN_GROUPS.length === k), (c) => [c.dx - c.w / 2, c.y, c.w, c.h * 0.5])} fill="#fff4d6" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* moon reflection */}
+      {n > 0 &&
+        SUN_GROUPS.map((g, k) => (
+          <svg
+            key={k}
+            className="w-shimmer"
+            width="1"
+            height="100%"
+            viewBox="0 0 1 100"
+            preserveAspectRatio="none"
+            style={column(`${MOON.xVw}%`, {
+              ["--w-t" as string]: `${g.t + 1}s`,
+              animationDelay: `${(g.delay * (g.t + 1)) / g.t}s`,
+              ["--w-o1" as string]: String(r1(20 * n * 0.8) / 100),
+              ["--w-o2" as string]: String(r1(70 * n * 0.8) / 100),
+            })}
+          >
+            <path d={dashPath(sunCol.slice(0, 30).filter((_, i) => i % SUN_GROUPS.length === k), (c) => [c.dx * 0.6 - c.w * 0.3, c.y, c.w * 0.6, c.h * 0.3])} fill="#e8efff" />
+          </svg>
+        ))}
     </div>
   );
+}
+
+type Dash = { y: number; w: number; dx: number; h: number; t: number };
+/** Many dashes as one path: plain rectangles (the 0.3 corner radius never showed at this size). */
+function dashPath(list: Dash[], box: (d: Dash) => [number, number, number, number]): string {
+  return list
+    .map((d) => {
+      const [x, y, w, h] = box(d).map((v) => Math.round(v * 1000) / 1000);
+      return `M${x} ${y}h${w}v${h}h${-w}z`;
+    })
+    .join("");
 }

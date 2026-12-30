@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useId } from "react";
 
 /** Shared palette for the world illustrations. */
@@ -122,3 +123,34 @@ export function hill(seed: number, c: number, w: number, h: number, bumps = 4): 
   for (let x = c - w; x <= c + w; x += w / 40) max = Math.max(max, raw(x));
   return (x: number) => (h * raw(x)) / (max || 1);
 }
+
+const q2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Rectangle as path commands, so many same-coloured rects can share one <path>. */
+export function rectPath(x: number, y: number, w: number, h: number): string {
+  return `M${q2(x)} ${q2(y)}h${q2(w)}v${q2(h)}h${q2(-w)}z`;
+}
+
+/** Rounded rectangle (corner radius r, clamped like svg's rx/ry) as path commands. */
+export function rrectPath(x: number, y: number, w: number, h: number, r: number): string {
+  const rx = Math.min(r, w / 2);
+  const ry = Math.min(r, h / 2);
+  if (rx <= 0 || ry <= 0) return rectPath(x, y, w, h);
+  const a = (dx: number, dy: number) => `a${q2(rx)} ${q2(ry)} 0 0 1 ${q2(dx)} ${q2(dy)}`;
+  return (
+    `M${q2(x + rx)} ${q2(y)}h${q2(w - 2 * rx)}${a(rx, ry)}v${q2(h - 2 * ry)}${a(-rx, ry)}` +
+    `h${q2(2 * rx - w)}${a(-rx, -ry)}v${q2(2 * ry - h)}${a(rx, -ry)}z`
+  );
+}
+
+/** Circle as path commands (two arcs). */
+export function circlePath(cx: number, cy: number, r: number): string {
+  return `M${q2(cx - r)} ${q2(cy)}a${q2(r)} ${q2(r)} 0 1 0 ${q2(2 * r)} 0a${q2(r)} ${q2(r)} 0 1 0 ${q2(-2 * r)} 0z`;
+}
+
+/**
+ * Style for a night overlay svg (window lights, lamp glows) stacked exactly over a layer's base
+ * svg. Its fade is CSS opacity on the svg box: an opacity group inside the big svg made the
+ * compositor split the layer into many small layers.
+ */
+export const nightLayer = (opacity: number): CSSProperties => ({ position: "absolute", left: 0, top: 0, display: "block", opacity });

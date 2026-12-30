@@ -12,7 +12,7 @@ export const farRange = (x: number) =>
 export const nearRange = (x: number) =>
   H - (52 + 60 * gauss(x, 1500, 420) + 40 * gauss(x, 3300, 520) + 70 * gauss(x, 5000, 500) + 8 * Math.sin(x / 90) + 4 * Math.sin(x / 31));
 
-export type Building = { x: number; y: number; w: number; h: number; tone: number; roof: number; win: { x: number; y: number; lit: boolean }[] };
+export type Building = { row: number; x: number; y: number; w: number; h: number; tone: number; roof: number; win: { x: number; y: number; lit: boolean }[] };
 
 function makeBuildings(): Building[] {
   const rand = rng(606);
@@ -22,7 +22,7 @@ function makeBuildings(): Building[] {
     { base: () => H - 16, hMin: 14, hMax: 40, gap: 1, scale: 0.8, density: 0.95 },
     { base: () => H, hMin: 18, hMax: 54, gap: 0, scale: 1, density: 1 },
   ];
-  for (const row of rows) {
+  for (const [ri, row] of rows.entries()) {
     let x = -10;
     while (x < W) {
       const w = (18 + rand() * 34) * row.scale + 6;
@@ -37,7 +37,7 @@ function makeBuildings(): Building[] {
             if (rand() > 0.45) win.push({ x: r1(wx), y: r1(wy), lit: rand() > 0.35 });
           }
         }
-        out.push({ x: r1(x), y: r1(y), w: r1(w), h: r1(h), tone: rand(), roof: rand(), win });
+        out.push({ row: ri, x: r1(x), y: r1(y), w: r1(w), h: r1(h), tone: rand(), roof: rand(), win });
       }
       x += w + row.gap + rand() * 4;
     }

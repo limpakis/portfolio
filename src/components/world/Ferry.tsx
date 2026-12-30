@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import "./world.css";
-import { clamp01, rng, r1, useUid } from "./art";
+import { clamp01, rng, rrectPath, r1, useUid } from "./art";
 import { Glow, VGrad } from "./defs";
 
 export const FERRY_W = 1300;
@@ -24,6 +24,10 @@ const WINDOWS = (() => {
     return out;
   });
 })();
+
+const WINDOW_ROWS = [...new Set(WINDOWS.map((w) => w.y))];
+const LIT_WINDOWS = WINDOWS.filter((w) => w.lit).map((w) => rrectPath(w.x, w.y, w.w, w.h, 1.5)).join("");
+const PORTHOLES = Array.from({ length: 30 }, (_, i) => rrectPath(60 + i * 22, 182, 12, 5, 1)).join("");
 
 /**
  * Side view of a modern Aegean passenger/car ferry, bow to the right.
@@ -80,8 +84,9 @@ export function FerryBody({
       <rect x="140" y="100" width="520" height="4" fill="#9aa6b4" opacity="0.35" />
       <rect x="86" y="132" width="650" height="4" fill="#9aa6b4" opacity="0.35" />
       <rect x="460" y="72" width="190" height="3" fill="#9aa6b4" opacity="0.3" />
-      {WINDOWS.map((w, i) => (
-        <rect key={i} x={w.x} y={w.y} width={w.w} height={w.h} rx="1.5" fill={`url(#${id("glass")})`} />
+      {/* one path per window row: same height, so the vertical glass gradient matches per window */}
+      {WINDOW_ROWS.map((y) => (
+        <path key={y} d={WINDOWS.filter((w) => w.y === y).map((w) => rrectPath(w.x, w.y, w.w, w.h, 1.5)).join("")} fill={`url(#${id("glass")})`} />
       ))}
       {/* front windows of the lounge */}
       <path d="M700 136 L736 135 Q760 140 772 154 L700 154Z" fill={`url(#${id("glass")})`} opacity="0.9" />
@@ -108,9 +113,7 @@ export function FerryBody({
         <rect x="0" y="206" width="900" height="60" fill={`url(#${id("band")})`} />
         <rect x="0" y="194" width="900" height="5" fill={stripe} />
         <rect x="0" y="172" width="900" height="6" fill="#8a96a5" opacity="0.18" />
-        {Array.from({ length: 30 }, (_, i) => (
-          <rect key={i} x={60 + i * 22} y="182" width="12" height="5" rx="1" fill="#55606e" opacity="0.55" />
-        ))}
+        <path d={PORTHOLES} fill="#55606e" opacity="0.55" />
         <path d="M0 172 L40 172 L44 206 L0 206Z" fill="#c9d0d8" opacity="0.5" />
         <rect x="22" y="176" width="2" height="30" fill="#aab3be" opacity="0.6" />
       </g>
@@ -122,7 +125,9 @@ export function FerryBody({
   );
 }
 
-/** The ferry that carries the hero across the Aegean. `moving` shows the wake and a gentle roll. */
+/** The ferry that carries the hero across the Aegean. `moving` shows the wake and a gentle roll.
+ *  The moving parts (foam, wash, bow wave, the roll) are separate elements animated with
+ *  transform/opacity, so they run on the compositor instead of repainting the ship. */
 export default function Ferry({
   moving,
   night = 0,
@@ -143,72 +148,108 @@ export default function Ferry({
     w: r1(20 + rand() * 70),
     h: r1(1.5 + rand() * 2.5),
   }));
+  const box: CSSProperties = { position: "absolute", left: 0, top: 0, display: "block", overflow: "visible" };
+  const full = { width: FERRY_W, height: FERRY_H, viewBox: `0 0 ${FERRY_W} ${FERRY_H}` };
   return (
-    <svg
+    <div
       data-testid="ferry"
       data-moving={moving ? "true" : "false"}
       role="img"
       aria-label="Ferry"
       className={className}
-      style={{ display: "block", overflow: "visible", pointerEvents: "none", ...style }}
-      width={FERRY_W}
-      height={FERRY_H}
-      viewBox={`0 0 ${FERRY_W} ${FERRY_H}`}
-      preserveAspectRatio="xMinYMax meet"
+      style={{ position: "relative", width: FERRY_W, height: FERRY_H, pointerEvents: "none", ...style }}
     >
-      <defs>
-        <linearGradient id={u("wake")} x1="1" y1="0" x2="0" y2="0">
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0.95" />
-          <stop offset="0.35" stopColor="#e8f4fb" stopOpacity="0.6" />
-          <stop offset="1" stopColor="#e8f4fb" stopOpacity="0" />
-        </linearGradient>
-        <VGrad id={u("reflect")} stops={[[0, "#0b3558", 0.45], [1, "#0b3558", 0]]} />
-        <pattern id={u("foam")} width="600" height="40" patternUnits="userSpaceOnUse">
-          {foam.map((f, i) => (
-            <rect key={i} x={f.x} y={f.y - WL} width={f.w} height={f.h} rx={f.h / 2} fill="#ffffff" opacity="0.8" />
-          ))}
-        </pattern>
-        <mask id={u("mask")} style={{ maskType: "alpha" }}>
-          <use href={`#${u("ship")}`} />
-        </mask>
-      </defs>
+      <svg aria-hidden="true" style={box} {...full}>
+        <defs>
+          <linearGradient id={u("wake")} x1="1" y1="0" x2="0" y2="0">
+            <stop offset="0" stopColor="#ffffff" stopOpacity="0.95" />
+            <stop offset="0.35" stopColor="#e8f4fb" stopOpacity="0.6" />
+            <stop offset="1" stopColor="#e8f4fb" stopOpacity="0" />
+          </linearGradient>
+          <VGrad id={u("reflect")} stops={[[0, "#0b3558", 0.45], [1, "#0b3558", 0]]} />
+        </defs>
 
-      {/* reflection / shadow on the water */}
-      <path d={`M${SHIP_X + 14} ${WL} L${SHIP_X + 812} ${WL} L${SHIP_X + 760} ${WL + 34} L${SHIP_X + 40} ${WL + 34}Z`} fill={`url(#${u("reflect")})`} />
+        {/* reflection / shadow on the water */}
+        <path d={`M${SHIP_X + 14} ${WL} L${SHIP_X + 812} ${WL} L${SHIP_X + 760} ${WL + 34} L${SHIP_X + 40} ${WL + 34}Z`} fill={`url(#${u("reflect")})`} />
 
-      {moving ? (
-        <g data-testid="ferry-wake">
-          <path d={`M${SHIP_X + 24} ${WL - 2} C${SHIP_X - 100} ${WL} ${SHIP_X - 300} ${WL + 4} 0 ${WL + 8} L0 ${WL + 30} C${SHIP_X - 300} ${WL + 22} ${SHIP_X - 100} ${WL + 14} ${SHIP_X + 24} ${WL + 10}Z`} fill={`url(#${u("wake")})`} opacity="0.55" />
-          <path d={`M${SHIP_X + 10} ${WL + 1} Q${SHIP_X - 200} ${WL - 1} 20 ${WL - 4}`} stroke={`url(#${u("wake")})`} strokeWidth="2.5" fill="none" strokeLinecap="round" />
-          <path d={`M${SHIP_X + 10} ${WL + 9} Q${SHIP_X - 200} ${WL + 26} 20 ${WL + 46}`} stroke={`url(#${u("wake")})`} strokeWidth="3" fill="none" strokeLinecap="round" />
-          <g className="w-drift" style={{ ["--w-d" as string]: "-600px", ["--w-t" as string]: "5s" }}>
-            <rect x="0" y={WL} width="1200" height="40" fill={`url(#${u("foam")})`} opacity="0.6" />
+        {moving ? (
+          <g data-testid="ferry-wake">
+            <path d={`M${SHIP_X + 24} ${WL - 2} C${SHIP_X - 100} ${WL} ${SHIP_X - 300} ${WL + 4} 0 ${WL + 8} L0 ${WL + 30} C${SHIP_X - 300} ${WL + 22} ${SHIP_X - 100} ${WL + 14} ${SHIP_X + 24} ${WL + 10}Z`} fill={`url(#${u("wake")})`} opacity="0.55" />
+            <path d={`M${SHIP_X + 10} ${WL + 1} Q${SHIP_X - 200} ${WL - 1} 20 ${WL - 4}`} stroke={`url(#${u("wake")})`} strokeWidth="2.5" fill="none" strokeLinecap="round" />
+            <path d={`M${SHIP_X + 10} ${WL + 9} Q${SHIP_X - 200} ${WL + 26} 20 ${WL + 46}`} stroke={`url(#${u("wake")})`} strokeWidth="3" fill="none" strokeLinecap="round" />
           </g>
-          <ellipse className="w-shimmer" style={{ ["--w-t" as string]: "1.4s", ["--w-o1" as string]: "0.6", ["--w-o2" as string]: "1" }} cx={SHIP_X + 18} cy={WL + 2} rx="38" ry="9" fill="#ffffff" />
-          {/* bow wave */}
-          <path className="w-shimmer" style={{ ["--w-t" as string]: "1.8s", ["--w-o1" as string]: "0.55", ["--w-o2" as string]: "0.95" }} d={`M${SHIP_X + 700} ${WL + 2} Q${SHIP_X + 770} ${WL - 14} ${SHIP_X + 820} ${WL - 2} Q${SHIP_X + 850} ${WL + 4} ${SHIP_X + 880} ${WL + 6} Q${SHIP_X + 790} ${WL + 10} ${SHIP_X + 700} ${WL + 2}Z`} fill="#ffffff" />
-        </g>
-      ) : (
-        <g opacity="0.7">
-          <rect x={SHIP_X - 10} y={WL + 2} width="840" height="2" rx="1" fill="#ffffff" opacity="0.6" />
-          <rect x={SHIP_X + 40} y={WL + 9} width="700" height="1.5" rx="1" fill="#ffffff" opacity="0.35" />
-        </g>
+        ) : (
+          <g opacity="0.7">
+            <rect x={SHIP_X - 10} y={WL + 2} width="840" height="2" rx="1" fill="#ffffff" opacity="0.6" />
+            <rect x={SHIP_X + 40} y={WL + 9} width="700" height="1.5" rx="1" fill="#ffffff" opacity="0.35" />
+          </g>
+        )}
+      </svg>
+
+      {moving && (
+        <>
+          {/* foam: two pattern tiles wide, sliding left one tile per cycle */}
+          <svg
+            aria-hidden="true"
+            className="w-drift"
+            style={{ ...box, top: WL, opacity: 0.6, ["--w-d" as string]: "-600px", ["--w-t" as string]: "5s" }}
+            width="1200"
+            height="40"
+            viewBox="0 0 1200 40"
+          >
+            <defs>
+              <pattern id={u("foam")} width="600" height="40" patternUnits="userSpaceOnUse">
+                {foam.map((f, i) => (
+                  <rect key={i} x={f.x} y={f.y - WL} width={f.w} height={f.h} rx={f.h / 2} fill="#ffffff" opacity="0.8" />
+                ))}
+              </pattern>
+            </defs>
+            <rect x="0" y="0" width="1200" height="40" fill={`url(#${u("foam")})`} />
+          </svg>
+          {/* wash at the stern and the bow wave: one pulsing svg from stern to bow */}
+          <svg
+            aria-hidden="true"
+            className="w-shimmer"
+            style={{ ...box, left: SHIP_X - 20, top: WL - 9, ["--w-t" as string]: "1.6s", ["--w-o1" as string]: "0.58", ["--w-o2" as string]: "0.98" }}
+            width="900"
+            height="20"
+            viewBox={`${SHIP_X - 20} ${WL - 9} 900 20`}
+          >
+            <ellipse cx={SHIP_X + 18} cy={WL + 2} rx="38" ry="9" fill="#ffffff" />
+            <path d={`M${SHIP_X + 700} ${WL + 2} Q${SHIP_X + 770} ${WL - 14} ${SHIP_X + 820} ${WL - 2} Q${SHIP_X + 850} ${WL + 4} ${SHIP_X + 880} ${WL + 6} Q${SHIP_X + 790} ${WL + 10} ${SHIP_X + 700} ${WL + 2}Z`} fill="#ffffff" />
+          </svg>
+        </>
       )}
 
-      <g className={moving ? "w-bob" : undefined} style={{ ["--w-t" as string]: "4.5s", ["--w-b" as string]: "2px" }}>
-        <g id={u("ship")} transform={`translate(${SHIP_X} 0)`}>
-          <FerryBody u={u} />
-        </g>
-        <rect x={SHIP_X - 10} y="0" width="900" height={WL} fill="#16244a" mask={`url(#${u("mask")})`} opacity={r1(n * 0.6 * 100) / 100} />
-        <g transform={`translate(${SHIP_X} 0)`} opacity={r1(n * 100) / 100}>
-          <FerryLights u={u} />
-        </g>
-      </g>
-    </svg>
+      {/* the ship (and its night lights) roll together while sailing */}
+      <div
+        className={moving ? "w-bob" : undefined}
+        style={{ position: "absolute", left: 0, top: 0, width: FERRY_W, height: FERRY_H, ["--w-t" as string]: "4.5s", ["--w-b" as string]: "2px" }}
+      >
+        <svg aria-hidden="true" style={box} {...full}>
+          <defs>
+            <mask id={u("mask")} style={{ maskType: "alpha" }}>
+              <use href={`#${u("ship")}`} />
+            </mask>
+          </defs>
+          <g id={u("ship")} transform={`translate(${SHIP_X} 0)`}>
+            <FerryBody u={u} />
+          </g>
+          {n > 0 && <rect x={SHIP_X - 10} y="0" width="900" height={WL} fill="#16244a" mask={`url(#${u("mask")})`} opacity={r1(n * 0.6 * 100) / 100} />}
+        </svg>
+        {n > 0 && (
+          <svg aria-hidden="true" style={{ ...box, opacity: r1(n * 100) / 100 }} {...full}>
+            <g transform={`translate(${SHIP_X} 0)`}>
+              <FerryLights u={u} />
+            </g>
+          </svg>
+        )}
+      </div>
+    </div>
   );
 }
 
-/** Night lights for FerryBody (same origin). Wrap in a group whose opacity follows `night`. */
+/** Night lights for FerryBody (same origin). Fade them with `night` (as CSS opacity on their own svg). */
 export function FerryLights({ u, k = "f" }: { u: (n: string) => string; k?: string }) {
   const nav = u(`${k}-nav`);
   return (
@@ -216,9 +257,7 @@ export function FerryLights({ u, k = "f" }: { u: (n: string) => string; k?: stri
       <defs>
         <Glow id={nav} color="#ffffff" />
       </defs>
-      {WINDOWS.filter((w) => w.lit).map((w, i) => (
-        <rect key={i} x={w.x} y={w.y} width={w.w} height={w.h} rx="1.5" fill="#ffd486" />
-      ))}
+      <path d={LIT_WINDOWS} fill="#ffd486" />
       <path d="M700 136 L736 135 Q760 140 772 154 L700 154Z" fill="#ffcf7a" opacity="0.8" />
       <circle cx="599.5" cy="20" r="14" fill={`url(#${nav})`} />
       <circle cx="704" cy="90" r="10" fill="#5dff9a" opacity="0.35" />

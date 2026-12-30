@@ -67,16 +67,35 @@
 .w-pop { transform-box: fill-box; transform-origin: center; animation: w-pop 0.6s ease-out forwards; }
 .w-fade { transition: opacity 0.6s ease; }
 
+/* The same motions on whole small elements (an svg or a div of its own) instead of on svg
+   children: transform/opacity on an element box runs on the compositor and never repaints
+   the art around it. The element's box is the old fill box, so the origins match. */
+.w-flap-el { transform-origin: 50% 100%; animation: w-flap var(--w-t, 0.9s) ease-in-out infinite; }
+.w-spin-el { transform-origin: 50% 50%; animation: w-spin var(--w-t, 16s) linear infinite; }
+.w-splash-in-el { transform-origin: 50% 50%; animation: w-splash-in var(--w-t, 7s) ease-out infinite; opacity: 0; }
+.w-splash-out-el { transform-origin: 50% 50%; animation: w-splash-out var(--w-t, 7s) ease-out infinite; opacity: 0; }
+
+/* Ambient motion of a layer (or unit) that is off screen or faded out does not run (see Journey).
+   Looping motion is dropped altogether, so it also gives up its compositor layer; it restarts
+   from its usual phase just before it comes into view. One-shot motion (the parachute, the hit
+   ring) only pauses, so it never replays. */
+[data-idle], [data-idle] * { animation-play-state: paused !important; }
+:is([data-idle], [data-idle] *):is(.w-drift, .w-shimmer, .w-bob, .w-spin, .w-spin-el, .w-flap, .w-flap-down, .w-flap-el,
+  .w-glide, .w-leap, .w-splash-in, .w-splash-out, .w-splash-in-el, .w-splash-out-el, .w-prop, .w-wave, .w-sway, .w-rally) {
+  animation: none !important;
+}
+
 /* focus ring for svg buttons (padel ball, plane): hidden until keyboard focus */
 .w-focus-ring { opacity: 0; pointer-events: none; }
 [role="button"]:focus-visible > .w-focus-ring { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   .w-drift, .w-shimmer, .w-bob, .w-spin, .w-flap, .w-flap-down, .w-glide, .w-leap, .w-splash-in,
-  .w-splash-out, .w-prop, .w-wave, .w-descend, .w-open, .w-sway, .w-rally, .w-pop {
+  .w-splash-out, .w-prop, .w-wave, .w-descend, .w-open, .w-sway, .w-rally, .w-pop,
+  .w-flap-el, .w-spin-el, .w-splash-in-el, .w-splash-out-el {
     animation: none !important;
   }
-  .w-splash-in, .w-splash-out, .w-pop { opacity: 0; }
+  .w-splash-in, .w-splash-out, .w-pop, .w-splash-in-el, .w-splash-out-el { opacity: 0; }
   .w-fade { transition: none; }
   .w-descend { transform: translate(var(--w-dx, -60px), var(--w-dy, 320px)); }
 }

@@ -74,7 +74,7 @@ export default function SkydivePlane({
   return (
     <svg
       className={className}
-      style={{ display: "block", overflow: "visible", ...style }}
+      style={{ display: "block", overflow: "visible", opacity: r1((1 - n * 0.5) * 100) / 100, ...style }}
       width={SKYDIVE_W}
       height={SKYDIVE_H}
       viewBox={`0 0 ${SKYDIVE_W} ${SKYDIVE_H}`}
@@ -93,7 +93,6 @@ export default function SkydivePlane({
         onClick={onClick}
         onKeyDown={onKey}
         style={{ cursor: "pointer", outline: "none", pointerEvents: "auto" }}
-        opacity={r1((1 - n * 0.5) * 100) / 100}
       >
         <rect x="100" y="28" width="680" height="110" fill="transparent" />
         <FocusRing x={96} y={24} width={688} height={118} />

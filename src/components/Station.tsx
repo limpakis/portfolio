@@ -28,8 +28,9 @@ export function projectStops(n: number): number[] {
 
 /* ---------- shared bits ---------- */
 
-/* blur only from sm up: on phones a backdrop filter over moving 7000px layers costs frames for no visible gain */
-const card = "w-full rounded-2xl bg-white/95 p-4 text-slate-900 shadow-xl sm:p-5 sm:backdrop-blur";
+/* No backdrop blur: behind 95% white it does not show, and redrawing it under the moving scene
+   every frame was one of the costliest parts of a scroll frame. */
+const card = "w-full rounded-2xl bg-white/95 p-4 text-slate-900 shadow-xl sm:p-5";
 const h2Cls = "font-serif text-2xl font-semibold";
 const pill =
   "rounded-full bg-[#1d6fa5] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#14527c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
@@ -282,10 +283,10 @@ export const HobbyProps = memo(function HobbyProps({ lay, night }: { lay: Layout
   };
   return (
     <div data-station={at} role="group" aria-label="Padel and skydiving">
-      <div style={courtStyle}>
+      <div data-amb="" style={courtStyle}>
         <PadelCourt onHit={hit} hits={hits} night={night} style={{ transform: `scale(${ps})`, transformOrigin: "0 0" }} />
       </div>
-      <div style={planeStyle}>
+      <div data-amb="" style={planeStyle}>
         <SkydivePlane onClick={jump} dropped={dropped} night={night} style={{ transform: `scale(${pl})`, transformOrigin: "0 0" }} />
       </div>
     </div>

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { clamp01, hill, profile, rng, r1, useUid } from "./art";
+import { clamp01, hill, nightLayer, profile, r1, rng, useUid } from "./art";
 import { Glow, HGrad, VGrad } from "./defs";
 
 export const ISLAND_FAR_W = 6000;
@@ -39,56 +39,72 @@ export default function IslandFar({ night = 0, className, style }: { night?: num
   const n = clamp01(night);
   const u = useUid();
   return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      style={{ display: "block", pointerEvents: "none", ...style }}
-      width={ISLAND_FAR_W}
-      height={H}
-      viewBox={`0 0 ${ISLAND_FAR_W} ${H}`}
-      preserveAspectRatio="xMinYMax meet"
-    >
-      <defs>
-        <VGrad id={u("back")} stops={[[0, "#b4c6d4"], [1, "#cbd8e2"]]} />
-        <VGrad id={u("front")} stops={[[0, "#93acc0"], [1, "#b3c5d3"]]} />
-        <HGrad id={u("shadow")} stops={[[0, "#5f7b94", 0.4], [0.55, "#5f7b94", 0.08], [1, "#5f7b94", 0]]} />
-        <VGrad id={u("nightTint")} stops={[[0, "#1c2a4a"], [1, "#24345a"]]} />
-        <Glow id={u("lamp")} color="#ffcf80" />
-      </defs>
-      {BACK.map((it) => (
-        <path key={it.seed} d={profile((x) => H - hill(it.seed, it.c, it.w, it.h)(x), it.c - it.w, it.c + it.w, 24, H)} fill={`url(#${u("back")})`} />
-      ))}
-      {FRONT.map((it) => {
-        const d = profile((x) => H - hill(it.seed, it.c, it.w, it.h)(x), it.c - it.w, it.c + it.w, 16, H);
-        return (
-          <g key={it.seed}>
-            <path d={d} fill={`url(#${u("front")})`} />
-            <path d={d} fill={`url(#${u("shadow")})`} />
-            {village(it).map((b, i) => (
-              <rect key={i} x={b.x} y={b.y - b.h} width={b.w} height={b.h} fill="#eef2f4" opacity="0.85" />
-            ))}
-          </g>
-        );
-      })}
-      <rect x="0" y={H - 1.5} width={ISLAND_FAR_W} height="1.5" fill="#e4edf3" opacity="0.6" />
-      {/* dusk: islands go to deep blue silhouettes, villages light up */}
-      <g opacity={r1(n * 0.85 * 100) / 100}>
-        {[...BACK, ...FRONT].map((it) => (
-          <path key={it.seed} d={profile((x) => H - hill(it.seed, it.c, it.w, it.h)(x), it.c - it.w, it.c + it.w, 24, H)} fill={`url(#${u("nightTint")})`} />
+    <div aria-hidden="true" className={className} style={{ position: "relative", width: ISLAND_FAR_W, height: H, pointerEvents: "none", ...style }}>
+      <svg
+        style={{ display: "block" }}
+        width={ISLAND_FAR_W}
+        height={H}
+        viewBox={`0 0 ${ISLAND_FAR_W} ${H}`}
+        preserveAspectRatio="xMinYMax meet"
+      >
+        <defs>
+          <VGrad id={u("back")} stops={[[0, "#b4c6d4"], [1, "#cbd8e2"]]} />
+          <VGrad id={u("front")} stops={[[0, "#93acc0"], [1, "#b3c5d3"]]} />
+          <HGrad id={u("shadow")} stops={[[0, "#5f7b94", 0.4], [0.55, "#5f7b94", 0.08], [1, "#5f7b94", 0]]} />
+          <VGrad id={u("nightTint")} stops={[[0, "#1c2a4a"], [1, "#24345a"]]} />
+          <Glow id={u("lamp")} color="#ffcf80" />
+        </defs>
+        {BACK.map((it) => (
+          <path key={it.seed} d={profile((x) => H - hill(it.seed, it.c, it.w, it.h)(x), it.c - it.w, it.c + it.w, 24, H)} fill={`url(#${u("back")})`} />
         ))}
-      </g>
-      <g opacity={r1(n * 100) / 100}>
-        {FRONT.flatMap((it) =>
-          village(it)
-            .filter((b) => b.lit)
-            .map((b, i) => (
-              <g key={`${it.seed}-${i}`}>
-                <circle cx={b.x + b.w / 2} cy={b.y - b.h / 2} r="7" fill={`url(#${u("lamp")})`} opacity="0.6" />
-                <circle cx={b.x + b.w / 2} cy={b.y - b.h / 2} r="1.2" fill="#ffe2a8" />
-              </g>
-            )),
-        )}
-      </g>
-    </svg>
+        {FRONT.map((it) => {
+          const d = profile((x) => H - hill(it.seed, it.c, it.w, it.h)(x), it.c - it.w, it.c + it.w, 16, H);
+          return (
+            <g key={it.seed}>
+              <path d={d} fill={`url(#${u("front")})`} />
+              <path d={d} fill={`url(#${u("shadow")})`} />
+              {village(it).map((b, i) => (
+                <rect key={i} x={b.x} y={b.y - b.h} width={b.w} height={b.h} fill="#eef2f4" opacity="0.85" />
+              ))}
+            </g>
+          );
+        })}
+        <rect x="0" y={H - 1.5} width={ISLAND_FAR_W} height="1.5" fill="#e4edf3" opacity="0.6" />
+      </svg>
+      {/* dusk: islands go to deep blue silhouettes, villages light up */}
+      {n > 0 && (
+        <svg
+          style={nightLayer(r1(n * 0.85 * 100) / 100)}
+          width={ISLAND_FAR_W}
+          height={H}
+          viewBox={`0 0 ${ISLAND_FAR_W} ${H}`}
+          preserveAspectRatio="xMinYMax meet"
+        >
+          {[...BACK, ...FRONT].map((it) => (
+            <path key={it.seed} d={profile((x) => H - hill(it.seed, it.c, it.w, it.h)(x), it.c - it.w, it.c + it.w, 24, H)} fill={`url(#${u("nightTint")})`} />
+          ))}
+        </svg>
+      )}
+      {n > 0 && (
+        <svg
+          style={nightLayer(r1(n * 100) / 100)}
+          width={ISLAND_FAR_W}
+          height={H}
+          viewBox={`0 0 ${ISLAND_FAR_W} ${H}`}
+          preserveAspectRatio="xMinYMax meet"
+        >
+          {FRONT.flatMap((it) =>
+            village(it)
+              .filter((b) => b.lit)
+              .map((b, i) => (
+                <g key={`${it.seed}-${i}`}>
+                  <circle cx={b.x + b.w / 2} cy={b.y - b.h / 2} r="7" fill={`url(#${u("lamp")})`} opacity="0.6" />
+                  <circle cx={b.x + b.w / 2} cy={b.y - b.h / 2} r="1.2" fill="#ffe2a8" />
+                </g>
+              )),
+          )}
+        </svg>
+      )}
+    </div>
   );
 }
